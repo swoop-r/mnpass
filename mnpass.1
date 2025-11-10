@@ -1,0 +1,29 @@
+.TH MNPASS 1 "2025-11-10" "mnpass" "mnpass manual"
+.SH NAME
+mnpass \- generate mnemonic passphrases from local wordlists
+.SH SYNOPSIS
+.B mnpass
+.RI [ WORDLIST_PATH ] [ COUNT ] [ SEPARATOR ]
+.SH DESCRIPTION
+mnpass selects random words from a specified wordlist using /dev/urandom and rejection sampling. If run with no arguments it presents an interactive menu to pick a wordlist and parameters.
+.SH OPTIONS
+.TP
+\\fB--list\\fR
+List available wordlists in /usr/local/share/wordlists.
+.TP
+\\fBWORDLIST_PATH\\fR
+Path to the wordlist file (one word per line).
+.TP
+\\fBCOUNT\\fR
+Number of words to select (default: 3).
+.TP
+\\fBSEPARATOR\\fR
+String used to join words (default: \"-\").
+.SH EXAMPLES
+.B mnpass
+Produces interactive selection.
+.B mnpass /usr/local/share/wordlists/rare_freq_words_2500.txt 4 _
+Selects 4 words joined with underscores.
+.SH AUTHOR
+Local project owner
+
