@@ -1,29 +1,147 @@
-.TH MNPASS 1 "2025-11-10" "mnpass" "mnpass manual"
+.TH MNPASS 1 "November 2025" "mnpass 1.0" "mnpass Manual"
 .SH NAME
-mnpass \- generate mnemonic passphrases from local wordlists
+mnpass \- generate mnemonic-style passphrases from local wordlists
 .SH SYNOPSIS
 .B mnpass
 .RI [ WORDLIST_PATH ] [ COUNT ] [ SEPARATOR ]
+.br
+.B mnpass
+.RI [ --list ]
+.br
+.B mnpass
+.RI [ --help ]
 .SH DESCRIPTION
-mnpass selects random words from a specified wordlist using /dev/urandom and rejection sampling. If run with no arguments it presents an interactive menu to pick a wordlist and parameters.
+.B mnpass
+is a lightweight native shell utility for generating mnemonic-style passphrases.
+It uses words from user-provided text wordlists and selects them securely
+using bytes drawn from
+.I /dev/urandom
+with rejection sampling (no modulo bias).
+
+If run with no arguments,
+.B mnpass
+launches an interactive prompt that lists available wordlists found in
+.I /usr/local/share/wordlists/
+and lets the user specify how many words to use and which separator to apply.
+
 .SH OPTIONS
 .TP
-\\fB--list\\fR
-List available wordlists in /usr/local/share/wordlists.
+.BR --list
+List all available wordlists found in
+.I /usr/local/share/wordlists .
 .TP
-\\fBWORDLIST_PATH\\fR
-Path to the wordlist file (one word per line).
+.BR WORDLIST_PATH
+Path to a wordlist file (one word per line). Common examples include:
+.RS
+.IP \(bu 2
+.I /usr/local/share/wordlists/bip39_english.txt
+(official BIP-39 list, 2048 words)
+.IP \(bu 2
+.I /usr/local/share/wordlists/eff_large.txt
+(Electronic Frontier Foundation Diceware list, 7776 words)
+.IP \(bu 2
+.I /usr/local/share/wordlists/kklash4096.txt
+(curated mnemonic list, 4096 words)
+.RE
 .TP
-\\fBCOUNT\\fR
-Number of words to select (default: 3).
+.BR COUNT
+Number of words to select (default:
+.B 3
+).
 .TP
-\\fBSEPARATOR\\fR
-String used to join words (default: \"-\").
-.SH EXAMPLES
-.B mnpass
-Produces interactive selection.
-.B mnpass /usr/local/share/wordlists/rare_freq_words_2500.txt 4 _
-Selects 4 words joined with underscores.
-.SH AUTHOR
-Local project owner
+.BR SEPARATOR
+String used to join words (default:
+.B "-"
+).
 
+.SH EXAMPLES
+Generate interactively:
+.PP
+.EX
+$ mnpass
+.EE
+
+Generate a passphrase using 4 words from the BIP-39 list, joined by dashes:
+.PP
+.EX
+$ mnpass /usr/local/share/wordlists/bip39_english.txt 4 -
+.EE
+
+Generate with underscores:
+.PP
+.EX
+$ mnpass /usr/local/share/wordlists/rare_freq_words_2500.txt 4 _
+.EE
+
+Pipe directly to clipboard (requires
+.BR xclip ):
+.PP
+.EX
+$ mnpass /usr/local/share/wordlists/kklash4096.txt 5 - | xclip -selection clipboard
+.EE
+
+.SH WORDLIST SOURCES
+Recommended freely available sources:
+.TP
+.B BIP-39 English wordlist
+https://github.com/bitcoin/bips/blob/master/bip-0039/english.txt
+.TP
+.B EFF Diceware list
+https://www.eff.org/dice
+.TP
+.B wordfreq and word lists
+Common English corpora such as
+.I wordfreq
+or
+.I SCOWL
+may be used to derive additional lists, provided each line contains one word.
+
+You may create custom lists by filtering long or short words, or removing rare or non-alphabetic entries.
+
+.SH FILES
+.TP
+.I /usr/local/bin/mnpass
+Executable shell script.
+.TP
+.I /usr/local/share/wordlists/
+Directory containing user-managed wordlists.
+
+.SH SECURITY NOTES
+.B mnpass
+uses
+.I /dev/urandom
+for cryptographically secure random generation.
+Rejection sampling eliminates modulo bias when selecting word indices.
+Do not store or transmit generated passwords insecurely.
+
+.SH INSTALLATION
+Typical installation (run as root or via sudo):
+.PP
+.EX
+chmod +x mnpass
+sudo mv mnpass /usr/local/bin/mnpass
+sudo chown root:root /usr/local/bin/mnpass
+sudo chmod 755 /usr/local/bin/mnpass
+.EE
+
+Place your wordlists in
+.I /usr/local/share/wordlists
+with permissions:
+.PP
+.EX
+sudo mkdir -p /usr/local/share/wordlists
+sudo cp mylist.txt /usr/local/share/wordlists/
+sudo chmod 644 /usr/local/share/wordlists/mylist.txt
+.EE
+
+.SH AUTHOR
+Developed and maintained by swoop-r (2025).
+
+.SH LICENSE
+Released under the GNU General Public License v3.0 (GPL-3.0).
+
+.SH SEE ALSO
+.BR pwgen (1),
+.BR diceware (1),
+.BR od (1),
+.BR shuf (1)
