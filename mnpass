@@ -1,5 +1,5 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/ksh
+set -eu
 
 # mnpass - pick mnemonic words from a wordlist using rejection sampling
 # Usage:
@@ -7,7 +7,7 @@ set -euo pipefail
 #   mnpass --list                        # list available system wordlists
 # If no args: present an interactive prompt for choices.
 
-DEFAULT_WORDLIST_DIR="/usr/local/share/wordlists"
+DEFAULT_WORDLIST_DIR="/usr/share/dict"
 FALLBACK_WORDLIST="./wordlist.txt"
 DEFAULT_COUNT=3
 DEFAULT_SEP="-"
@@ -50,7 +50,7 @@ else
         exit 2
       fi
       if [ "$WFILE" = "Use a custom path" ]; then
-        read -r -p "Enter full path to wordlist: " WORDLIST
+        read -r "WORDLIST?Enter full path to wordlist: "
       else
         WORDLIST="$WFILE"
       fi
@@ -58,14 +58,14 @@ else
     done
   else
     # fallback prompt for path
-    read -r -p "Wordlist path [${FALLBACK_WORDLIST}]: " WORDLIST
+    read -r "WORDLIST?Wordlist path [${FALLBACK_WORDLIST}]: "
     WORDLIST="${WORDLIST:-$FALLBACK_WORDLIST}"
   fi
 
-  read -r -p "Number of words [${DEFAULT_COUNT}]: " COUNT_RAW
+  read -r "COUNT_RAW?Number of words [${DEFAULT_COUNT}]: "
   COUNT="${COUNT_RAW:-$DEFAULT_COUNT}"
 
-  read -r -p "Separator [${DEFAULT_SEP}]: " SEP
+  read -r "SEP?Separator [${DEFAULT_SEP}]: "
   SEP="${SEP:-$DEFAULT_SEP}"
 fi
 
@@ -75,23 +75,32 @@ if [ ! -f "$WORDLIST" ]; then
   exit 3
 fi
 
-if ! [[ "$COUNT" =~ ^[0-9]+$ ]] || [ "$COUNT" -le 0 ]; then
-  echo "Invalid number of words: $COUNT" >&2
-  exit 4
-fi
+case "$COUNT" in
+  (*[!0-9]*|0)
+    echo "Invalid number of words: $COUNT" >&2
+    exit 4
+  ;;
+esac
 
 # Load wordlist: strip empty lines and leading/trailing whitespace
-mapfile -t WORDS < <(grep -E '^[[:space:]]*[^[:space:]]+' "$WORDLIST" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+set -A WORDS
+typeset -i i=0
+while read -r line; do
+    trimmed_line=$(echo "$line" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+    if [ -n "$trimmed_line" ]; then
+        WORDS[$i]=$trimmed_line
+        i=$((i + 1))
+    fi
+done < "$WORDLIST"
 
-N=${#WORDS[@]}
+N=${#WORDS[*]}
 if [ "$N" -eq 0 ]; then
   echo "Wordlist appears empty after filtering: $WORDLIST" >&2
   exit 5
 fi
 
 # Precompute MAX and LIMIT for rejection sampling
-MAX=1
-for _ in $(seq 1 $BYTECOUNT); do MAX=$(( MAX * 256 )); done
+MAX=4294967296 # 256^4
 LIMIT=$(( (MAX / N) * N ))
 
 pick_index() {
@@ -99,7 +108,10 @@ pick_index() {
   while :; do
     R=$(od -An -N${BYTECOUNT} -tu${BYTECOUNT} /dev/urandom | tr -d '[:space:]')
     # ensure numeric
-    if ! [[ "$R" =~ ^[0-9]+$ ]]; then continue; fi
+    case "$R" in
+      (*[!0-9]*) continue ;;
+    esac
+
     if [ "$R" -lt "$LIMIT" ]; then
       echo $(( R % N ))
       return
@@ -109,12 +121,17 @@ pick_index() {
 }
 
 # Pick words
-result=()
-for i in $(seq 1 "$COUNT"); do
+set -A result
+typeset -i i=0
+while [ $i -lt "$COUNT" ]; do
   idx=$(pick_index)
-  result+=("${WORDS[$idx]}")
+  result[$i]="${WORDS[$idx]}"
+  i=$((i+1))
 done
 
 # Print joined result and guarantee trailing newline
-( IFS="$SEP"; printf '%s\n' "${result[*]}" )
+(
+  IFS="$SEP"
+  print -r -- "${result[*]}"
+)
 
